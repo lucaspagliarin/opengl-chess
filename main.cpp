@@ -19,6 +19,7 @@
 #include <Texture.h>
 #include <Board.h>
 #include <Moviments.h>
+#include <ShadowMap.h>
 #include <iostream>
 
 bool firstMouse = true;
@@ -163,7 +164,7 @@ void drawCrosshair()
 }
 
 // lighting
-glm::vec3 lightPos(0.0f, 3.5f, 3.0f);
+glm::vec3 lightPos(10.0f, 10.0f, 10.0f);
 
 int main() {
     // Cria janela e inicializa OpenGL
@@ -176,6 +177,7 @@ int main() {
     // Shader
     Shader shader("vertex.glsl", "fragment.glsl");
     Shader crosshairShader("crosshair_vertex.glsl", "crosshair_fragment.glsl");
+    Shader shadowShader("vert_shadow_depth.glsl","frag_shadow_depth.glsl");
 
     shader.use();
 
@@ -236,6 +238,7 @@ int main() {
     glm::mat4 view;
     //controle da tecla i
     bool iKeyPressionadaUltimoFrame = false;
+    bool lKeyPressionadaUltimoFrame = false;
 
     Object* obj_Selected=nullptr;
     int selectedRow = -1;
@@ -253,12 +256,22 @@ int main() {
     float deltaTime = 0.0f;
     float lastFrame = 0.0f;
 
+    //move luz
+    float haloRadius = 10.0f;   // distância da origem (0,0,0)
+    float haloHeight = 10.0f;  // altura no eixo Y
+    float haloSpeed  = 0.7f;   // velocidade angular (rad/s)
+    bool movimentaLuzModo = false;
+    float lightSpeed = 8.0f;
+
+    ShadowMap shadowMap(4096, 4096);
+    shadowMap.init();
+
     while (!glfwWindowShouldClose(app.getWindow())) {
 
         // Limpa tela e depth buffer
-        glClearColor(0.45f, 0.45f, 0.45f, 1.0f);
+        //glClearColor(0.45f, 0.45f, 0.45f, 1.0f);
 
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        //glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         shader.use();
 
@@ -279,18 +292,58 @@ int main() {
 
         bool iKeyTriggered = (glfwGetKey(app.getWindow(), GLFW_KEY_I) == GLFW_PRESS);
 
-        //volta as pe�as para posi��o inicial
+        //volta as peças para posi��o inicial
         if (iKeyTriggered && !iKeyPressionadaUltimoFrame)
         {
             tabuleiro.setupInitialPieces();
         }
         iKeyPressionadaUltimoFrame = iKeyTriggered;
 
-        //calculo para sincronizar com a taxa de atualiza��o
+        //calculo para sincronizar com a taxa de atualização
         float currentFrame = glfwGetTime();
         deltaTime = currentFrame - lastFrame;
         lastFrame = currentFrame;
 
+        bool lKeyTriggered = (glfwGetKey(app.getWindow(), GLFW_KEY_L) == GLFW_PRESS);
+        if (lKeyTriggered && !lKeyPressionadaUltimoFrame){
+            movimentaLuzModo = !movimentaLuzModo;
+        }
+         lKeyPressionadaUltimoFrame = lKeyTriggered;
+        if(movimentaLuzModo){
+
+        // Órbita da luz em torno de (0, 0, 0) ("auréola")
+        float angle      = currentFrame * haloSpeed;
+
+        lightPos = glm::vec3(
+            haloRadius * cos(angle),
+            haloHeight,
+            haloRadius * sin(angle)
+        );
+        }else{
+        GLFWwindow* window = app.getWindow();
+        // 3 controles para o plano XZ
+        if (glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS) {
+            lightPos.x -= lightSpeed * deltaTime;
+        }
+        if (glfwGetKey(window, GLFW_KEY_H) == GLFW_PRESS) {
+            lightPos.x += lightSpeed * deltaTime;
+        }
+        if (glfwGetKey(window, GLFW_KEY_T) == GLFW_PRESS) {
+            lightPos.z -= lightSpeed * deltaTime;
+        }
+        if (glfwGetKey(window, GLFW_KEY_G) == GLFW_PRESS) {
+            lightPos.z += lightSpeed * deltaTime;
+        }
+
+        // 2 controles para o eixo Y (cima / baixo)
+        if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS) {
+            lightPos.y += lightSpeed * deltaTime;
+        }
+        if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS) {
+                if(lightPos.y > 1){
+            lightPos.y -= lightSpeed * deltaTime;
+        }}}
+       // }
         // movimenta��es de camera
         cameraMovs.update(app.getWindow(),deltaTime);
 
@@ -320,8 +373,18 @@ int main() {
 
         // Posi��o da c�mera: necess�ria para o c�lculo da luz especular
         shader.setVec3("viewPos", cameraMovs.getPosition());
+//primeira parte shadow
+        shadowMap.updateLightMatrix(lightPos, glm::vec3(0.0f), 6.5f, 0.5f, 80.0f);
 
+        shadowMap.bindForWriting();
+        shadowShader.use();
+        shadowShader.setMat4("lightSpaceMatrix", shadowMap.getLightSpaceMatrix());
+        shadowShader.setMat4("model", model);
 
+        pecas.draw(shadowShader, model);
+        tabuleiro.draw(shadowShader, model);
+
+        shadowMap.unbind(larguraInt, alturaInt);
         // CONTROLE DE SELE��O E MOVIMENTA��O DAS PE�AS
 
         // ESC cancela a sele��o ou o movimento.
@@ -488,8 +551,19 @@ int main() {
 
         // Bind texturas
         tex1.bind(0);
-        //tex2.bind(1);
+glClearColor(0.45f, 0.45f, 0.45f, 1.0f);
+glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+shader.use();
+shader.setMat4("model", model);
+shader.setMat4("projection", projection);
+shader.setMat4("view", view);
+shader.setMat4("lightSpaceMatrix", shadowMap.getLightSpaceMatrix());
+shader.setVec3("viewPos", cameraMovs.getPosition());
+shader.setVec3("light.position", lightPos);
+
+shadowMap.bindForReading(GL_TEXTURE1);
+shader.setInt("shadowMap", 1);
         pecas.draw(shader, model);
         tabuleiro.draw(shader,model);
         //cubo.draw(shader, model);

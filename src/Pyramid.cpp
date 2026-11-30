@@ -43,7 +43,7 @@ void Pyramid::init()
     float halfBase = baseSize / 2.0f;
     float halfHeight = height / 2.0f;
 
-    // Normais das faces laterais. Cada face � inclinada, ent�o a normal
+    // Normais das faces laterais. Cada face é inclinada, então a normal
     // tem uma parte horizontal (para fora) e uma parte vertical (para cima).
     glm::vec3 nFront = glm::normalize(glm::vec3(0.0f,       halfBase, -height));
     glm::vec3 nRight = glm::normalize(glm::vec3(height,     halfBase,  0.0f));
