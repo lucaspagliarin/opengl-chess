@@ -257,11 +257,19 @@ int main() {
     float lastFrame = 0.0f;
 
     //move luz
-    float haloRadius = 10.0f;   // distância da origem (0,0,0)
-    float haloHeight = 10.0f;  // altura no eixo Y
-    float haloSpeed  = 0.7f;   // velocidade angular (rad/s)
-    bool movimentaLuzModo = false;
     float lightSpeed = 8.0f;
+
+float haloRadius = 10.0f;
+float haloHeight = 10.0f;
+float haloSpeed = 0.7f;
+
+float anguloHalo = 0.0f;
+
+bool movimentaLuzModo = false;
+bool chegouNoHalo = false;
+
+float fatorHalo = 0.0f;
+glm::vec3 posicaoInicialLuz;
 
     ShadowMap shadowMap(4096, 4096);
     shadowMap.init();
@@ -304,22 +312,44 @@ int main() {
         deltaTime = currentFrame - lastFrame;
         lastFrame = currentFrame;
 
-        bool lKeyTriggered = (glfwGetKey(app.getWindow(), GLFW_KEY_L) == GLFW_PRESS);
-        if (lKeyTriggered && !lKeyPressionadaUltimoFrame){
-            movimentaLuzModo = !movimentaLuzModo;
-        }
-         lKeyPressionadaUltimoFrame = lKeyTriggered;
-        if(movimentaLuzModo){
+       bool lKeyTriggered = (glfwGetKey(app.getWindow(), GLFW_KEY_L) == GLFW_PRESS);
 
-        // Órbita da luz em torno de (0, 0, 0) ("auréola")
-        float angle      = currentFrame * haloSpeed;
+      if (lKeyTriggered && !lKeyPressionadaUltimoFrame) {
+    movimentaLuzModo = !movimentaLuzModo;
+    chegouNoHalo = false;
 
-        lightPos = glm::vec3(
-            haloRadius * cos(angle),
-            haloHeight,
-            haloRadius * sin(angle)
-        );
-        }else{
+    fatorHalo = 0.0f;
+    posicaoInicialLuz = lightPos;
+}
+       lKeyPressionadaUltimoFrame = lKeyTriggered;
+
+if (movimentaLuzModo) {
+
+    glm::vec3 alvo(10.0f, 10.0f, 0.0f);
+
+    if (!chegouNoHalo) {
+
+    fatorHalo += 0.01f;
+
+    if (fatorHalo >= 1.0f) {
+        fatorHalo = 1.0f;
+        chegouNoHalo = true;
+        anguloHalo = 0.0f;
+    }
+
+    lightPos = glm::mix(posicaoInicialLuz, alvo, fatorHalo);
+
+}else {
+
+        anguloHalo += haloSpeed * deltaTime;
+
+        lightPos.x = haloRadius * cos(anguloHalo);
+        lightPos.y = haloHeight;
+        lightPos.z = haloRadius * sin(anguloHalo);
+
+    }
+
+} else{
         GLFWwindow* window = app.getWindow();
         // 3 controles para o plano XZ
         if (glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS) {

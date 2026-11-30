@@ -1,5 +1,5 @@
 # depslib dependency file v1.0
-1796071195 source:c:\users\jonatan\prog\codeblocks\opengl-chess\main.cpp
+1796074540 source:c:\users\jonatan\prog\codeblocks\opengl-chess\main.cpp
 	<GL/glew.h>
 	<GLFW/glfw3.h>
 	<glm/glm.hpp>
